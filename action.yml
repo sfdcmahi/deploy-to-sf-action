@@ -1,0 +1,82 @@
+name: "Deploy to Salesforce"
+description: "One-click deploy of a Salesforce metadata repo to any org via the CLI's device-flow login."
+author: "your-handle"
+branding:
+  icon: "upload-cloud"
+  color: "blue"
+
+inputs:
+  instance_url:
+    description: "Salesforce instance URL (login.salesforce.com, test.salesforce.com, or My Domain)."
+    required: true
+  manifest:
+    description: "Path to package.xml (mdapi) relative to repo root. Defaults to package.xml."
+    required: false
+    default: "package.xml"
+  source_dir:
+    description: "Source directory (SFDX format) — used if manifest is not found."
+    required: false
+    default: "force-app"
+  test_level:
+    description: "NoTestRun | RunSpecifiedTests | RunLocalTests | RunAllTestsInOrg"
+    required: false
+    default: "NoTestRun"
+  tests:
+    description: "Space-separated test class names (only when test_level=RunSpecifiedTests)."
+    required: false
+    default: ""
+  verify:
+    description: "Run post-deploy listMetadata verification (true/false)."
+    required: false
+    default: "true"
+  dry_run:
+    description: "Validate only — do not commit."
+    required: false
+    default: "false"
+  cli_version:
+    description: "Pinned version of @salesforce/cli (default: latest)."
+    required: false
+    default: "latest"
+
+outputs:
+  deploy_id:
+    description: "Salesforce deploy ID (0Af...)."
+    value: ${{ steps.run.outputs.deploy_id }}
+  status:
+    description: "Final deploy status."
+    value: ${{ steps.run.outputs.status }}
+
+runs:
+  using: "composite"
+  steps:
+    - name: Set up Node
+      uses: actions/setup-node@v4
+      with:
+        node-version: "20"
+
+    - name: Install Salesforce CLI
+      shell: bash
+      run: npm install -g @salesforce/cli@${{ inputs.cli_version }}
+
+    - name: Device login
+      shell: bash
+      env:
+        SF_INSTANCE_URL: ${{ inputs.instance_url }}
+      run: |
+        echo "::group::Salesforce device login"
+        echo "Open the URL shown below on any device, enter the code, and approve."
+        sf org login device --instance-url "$SF_INSTANCE_URL" --alias deploy-target --set-default
+        echo "::endgroup::"
+
+    - name: Deploy
+      id: run
+      shell: bash
+      env:
+        SF_MANIFEST: ${{ inputs.manifest }}
+        SF_SOURCE_DIR: ${{ inputs.source_dir }}
+        SF_TEST_LEVEL: ${{ inputs.test_level }}
+        SF_TESTS: ${{ inputs.tests }}
+        SF_DRY_RUN: ${{ inputs.dry_run }}
+        SF_VERIFY: ${{ inputs.verify }}
+      run: |
+        bash "$GITHUB_ACTION_PATH/deploy.sh"
