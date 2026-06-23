@@ -1,0 +1,24 @@
+name: Deploy to Salesforce
+on:
+  workflow_dispatch:
+    inputs:
+      instance_url:
+        description: "Your Salesforce instance (e.g. https://login.salesforce.com)"
+        required: true
+      ref:
+        description: "Branch or tag to deploy"
+        required: false
+        default: "main"
+  jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    permissions: { contents: read }
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: ${{ inputs.ref }} }
+      - uses: your-handle/deploy-to-sf-action@v1
+        with:
+          instance_url: ${{ inputs.instance_url }}
+          manifest: package.xml          # optional, default: package.xml
+          test_level: NoTestRun           # optional, default: NoTestRun
+          verify: "true"                  # optional, default: "true"
